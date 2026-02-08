@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Registro de Infracciones</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #222;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    .form-container {
+      background: #333;
+      padding: 20px;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 400px;
+      margin-bottom: 30px;
+    }
+    h2 {
+      text-align: center;
+      color: #0af;
+    }
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      border-radius: 5px;
+      border: none;
+      font-size: 1rem;
+    }
+    button {
+      margin-top: 20px;
+      width: 100%;
+      padding: 10px;
+      background: #0af;
+      border: none;
+      color: #222;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    button:hover {
+      background: #08c;
+    }
+    .message {
+      margin-top: 15px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .success {
+      color: #6f6;
+    }
+    .error {
+      color: #f66;
+    }
+    .resultado {
+      background: #444;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="form-container">
+  <h2>Registro de Infracciones</h2>
+  <form id="infraccionesForm">
+    <label for="nombre">Nombre del usuario:</label>
+    <input type="text" id="nombre" required />
+
+    <label for="infraccion">Infracción cometida:</label>
+    <input type="text" id="infraccion" required />
+
+    <label for="corporacion">Corporación:</label>
+    <select id="corporacion" required>
+      <option value="Policía Vial">Policía Vial</option>
+      <option value="Policía Estatal">Policía Estatal</option>
+    </select>
+
+    <label for="minutos">Minutos IC (1 - 30):</label>
+    <input type="number" id="minutos" min="1" max="30" required />
+
+    <label for="multa">Multa ($):</label>
+    <input type="number" id="multa" min="0" required />
+
+    <button type="submit">Registrar</button>
+    <p id="message" class="message"></p>
+  </form>
+</div>
+
+<div class="form-container">
+  <h2>Buscar Infracciones</h2>
+  <label for="busquedaNombre">Nombre a buscar:</label>
+  <input type="text" id="busquedaNombre" placeholder="Ej. Juan Pérez" />
+  <button id="buscarBtn">Buscar</button>
+  <p id="buscarMessage" class="message"></p>
+  <div id="resultados"></div>
+</div>
+
+<script>
+  const webhookURL = 'https://script.google.com/macros/s/AKfycbwEUUgCwoNpf_8xBAWiMJLRSKOcuIGKCbpR_9IYYzP9o4DKjlv0ByVWx7xrJ9X7dlam/exec'; // ← Reemplaza con tu URL real
+
+  // Registro
+  document.getElementById('infraccionesForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const message = document.getElementById('message');
+    message.textContent = '';
+    message.className = 'message';
+
+    const data = {
+      nombre: document.getElementById('nombre').value.trim(),
+      infraccion: document.getElementById('infraccion').value.trim(),
+      corporacion: document.getElementById('corporacion').value,
+      minutos: Number(document.getElementById('minutos').value),
+      multa: Number(document.getElementById('multa').value)
+    };
+
+    try {
+      const response = await fetch(webhookURL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const result = await response.json();
+      if (result.status === 'success') {
+        message.textContent = '✅ Registrado correctamente.';
+        message.classList.add('success');
+        document.getElementById('infraccionesForm').reset();
+      } else {
+        message.textContent = '❌ Error: ' + (result.message || 'Error desconocido');
+        message.classList.add('error');
+      }
+    } catch (err) {
+      message.textContent = '❌ No se pudo conectar con el servidor.';
+      message.classList.add('error');
+    }
+  });
+
+  // Búsqueda
+  document.getElementById('buscarBtn').addEventListener('click', async () => {
+    const nombre = document.getElementById('busquedaNombre').value.trim();
+    const resultadosDiv = document.getElementById('resultados');
+    const buscarMessage = document.getElementById('buscarMessage');
+    resultadosDiv.innerHTML = '';
+    buscarMessage.textContent = '';
+    buscarMessage.className = 'message';
+
+    if (!nombre) {
+      buscarMessage.textContent = '⚠️ Ingresa un nombre para buscar.';
+      buscarMessage.classList.add('error');
+      return;
+    }
+
+    try {
+      const response = await fetch(`${webhookURL}?nombre=${encodeURIComponent(nombre)}`);
+      const result = await response.json();
+
+      if (result.status === 'success' && result.results.length > 0) {
+        result.results.forEach(r => {
+          const div = document.createElement('div');
+          div.className = 'resultado';
+          div.innerHTML = `
+            <strong>Nombre:</strong> ${r.nombre}<br>
+            <strong>Infracción:</strong> ${r.infraccion}<br>
+            <strong>Corporación:</strong> ${r.corporacion}<br>
+            <strong>Minutos:</strong> ${r.minutos}<br>
+            <strong>Multa:</strong> $${r.multa}<br>
+            <strong>Fecha:</strong> ${new Date(r.fecha).toLocaleString()}
+          `;
+          resultadosDiv.appendChild(div);
+        });
+      } else {
+        buscarMessage.textContent = '❌ No se encontraron resultados.';
+        buscarMessage.classList.add('error');
+      }
+    } catch (err) {
+      buscarMessage.textContent = '❌ Error al buscar en la base de datos.';
+      buscarMessage.classList.add('error');
+    }
+  });
+</script>
+
+</body>
+</html>
